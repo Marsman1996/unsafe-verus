@@ -1,0 +1,3 @@
+[submodule "third_party/KVerus"]
+	path = third_party/KVerus
+	url = https://github.com/asterinas/KVerus.git

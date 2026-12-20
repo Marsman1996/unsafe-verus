@@ -1,8 +1,8 @@
 # unsafe-verus
 
-`unsafe-verus` 是一个 Codex skill，借助 KVerus 编写证明，用 Verus 检查 Rust 中可能导致未定义行为（UB）的 unsafe 操作。它从每个操作的安全前提出发，只验证建立或维持这些前提所需的函数和性质，以缩小验证范围。
+`unsafe-verus` 借助 KVerus 编写证明，用 Verus 检查 unsafe 操作及 unsafe trait 的实现。审计范围内的 Safety 注释逐条对应到规格和验证结果；无法形式化的条款须列明原因及尚缺的条件。
 
-例如，安全封装检查索引后调用 `get_unchecked` 时，skill 会验证每条到达该调用的路径都满足 `i < slice.len()`。只有后续 unsafe 操作依赖返回值时，才需要为该值补充规格。验证结果会指出具体调用点、已证明的前提、依赖的外部契约和未覆盖的条件。
+例如，安全封装调用 `get_unchecked` 时，须在每条到达路径证明 `i < slice.len()`。若 trait 的 `# Safety` 要求编解码还原原值，即使实现只含 safe Rust，也须把这个等式写成规格并检查每个适用实现。
 
 ## 使用
 

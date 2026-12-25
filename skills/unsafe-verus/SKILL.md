@@ -49,8 +49,18 @@ $unsafe-verus target=src/lib.rs verus_path=/opt/verus/verus kverus_path=../KVeru
 ## 调用 KVerus 和 Verus
 
 - 对普通 Rust，按需读取解析后的 KVerus 根目录内的 `skills/kverus-migrate/SKILL.md`、`skills/kverus-spec/SKILL.md` 和 `skills/kverus-fix/SKILL.md`，将目标函数、操作位置、保留的义务与定向验证命令作为输入。已有 Verus 注解的代码可直接检查和修复。按需查阅同目录树下的 `kverus-common/references/`。跳过面向整目录的流水线和规格评分。
-- 将解析后的 Verus 可执行文件路径记为 `verus_bin`。独立库文件的 crate 根函数可运行 `"$verus_bin" src/lib.rs --crate-type lib --verify-root --verify-function lookup`。嵌套函数使用 `--verify-module 模块路径 --verify-function 函数名`。Cargo 项目沿用原 package、features、target 和依赖配置，通过项目入口向 Verus 转发过滤器；给定 `verus_path` 时，确保该入口使用所选的 Verus 工具链。确认过滤器唯一匹配预期函数。crate 仍可能需要整体解析和类型检查。
-- 从被调函数到调用者，逐个运行选中的函数以及新依赖的证明引理。函数过滤器允许调用者使用尚未验证的契约，因而一次调用者通过不能代替整条链。递归组检查全部成员。修复时先重跑受影响的函数，契约变化后复查依赖它的调用者。
+- 将解析后的 Verus 可执行文件路径记为 `verus_bin`。独立库文件的 crate 根函数可运行 `"$verus_bin" src/lib.rs --crate-type lib --verify-root --verify-function lookup`。嵌套函数使用 `--verify-module 模块路径 --verify-function 函数名`。Cargo 项目沿用原 package、features、target 和依赖配置，通过项目入口向 Verus 转发过滤器。给定 `verus_path` 时，确保该入口使用所选的 Verus 工具链。单函数检查须确认过滤器唯一匹配预期函数。crate 仍可能需要整体解析和类型检查。
 - 使用与真实操作相符的 vstd 规格或 tracked 权限。对 FFI、缺少模型的原语或不支持的别名语义，记录依赖的外部契约及未覆盖条件。禁止用 `assume`、`admit`、无依据的外部规格或跳过目标函数体来消除待证义务。
+
+### 补齐验证依赖并重试
+
+以 `target` 为入口，在同一验证副本中保留已迁移的定义。遇到依赖未纳入或要求验证完整 `impl` 的诊断时，补齐原目标所需的最小依赖集合并重试。不能仅凭这两类报错判定 Verus 不支持，或直接改用局部模型结束验证。
+
+1. 遇到 `cannot use type`、`cannot use function` 或 `not declared to Verus` 等诊断，先核对生效配置、导入和实际定义。对尚未迁移的项目内依赖，借助 KVerus **递归纳入类型声明、相关不变量、函数实现及其规格**。每轮修改后重新运行验证，对新出现的依赖重复处理。对项目已有的外部契约核对其来源，禁止为消除报错把本地依赖标为 `external`。
+2. 遇到 `the entire impl must be verified` 时，**将方法所属的整个 `impl` 连同关联项纳入验证**。可在整个 `impl` 上使用 `#[verus_verify]` 或将其放入 `verus!`，按需补齐 trait 声明、相关类型和方法依赖。调整过滤器或逐方法运行，确认该实现中所有应验证的方法均实际受检。
+3. **从被调函数到调用者逐个验证**，包括新增依赖、证明引理和递归组的全部成员。修复后先重跑受影响的函数，契约变化后复查依赖它的调用者，最后按原配置重跑原目标命令。函数过滤器允许调用者使用尚未验证的契约，须分别确认依赖和原目标的结果。
+4. 若受用户明确指定的范围、缺失的外部契约或工具不支持的特性等限制而无法继续，记录依赖路径、尝试过的处理、最后的诊断和受影响的条件。将仍缺证据的条件列为未验证，继续其他独立目标。
+
+## 报告验证结果
 
 按操作报告 UB 条件和回溯停止依据。逐个列出相关调用点的源码位置、调用者与被调函数、实参以及该处传递或建立的条件。明确区分 Verus 已验证、仅核查源码、依赖受信契约和仍未验证的部分。将实际命令及结果对应到具体函数或抽取的表达式，避免将局部通过计作整函数或整条调用链已验证。过滤器零匹配、工具失败及未运行的目标均列为未验证。结论限定在所列配置和调用链。

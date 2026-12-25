@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">unsafe-verus 定向验证流程</title>
+  <desc id="desc">从 get_unchecked 操作出发，分别核对 Rust 规则与 API 契约、项目 Safety 注释。沿调用链回溯，借助 KVerus 编写规格和证明，用 Verus 先验证 read_at，再验证 lookup。需要时补充证明并重验，最后逐项报告验证结果。</desc>
+  <defs>
+    <style>
+      text {font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#102b42}
+      .brand {font-family:"SF Mono",Menlo,Consolas,monospace;font-size:49px;font-weight:700;letter-spacing:-2px}
+      .title {font-size:43px;font-weight:650}
+      .head {font-size:30px;font-weight:650}
+      .body {font-size:24px;fill:#38566d}
+      .rule {font-size:26px;fill:#21475e}
+      .code {font-family:"SF Mono",Menlo,Consolas,monospace;font-size:24px;font-weight:550;fill:#174f8f}
+      .step {font-family:Arial,sans-serif;font-weight:700;font-size:22px;text-anchor:middle;fill:white}
+      .card {fill:white;stroke:#adc1d2;stroke-width:2.3}
+      .badge {fill:#193e5b}
+      .light {fill:white}
+      .flow {stroke:#405e77;stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+      .retry {stroke:#af5c18;stroke-width:3.5;stroke-dasharray:10 9;stroke-linecap:round;fill:none}
+    </style>
+    <marker id="arrow" viewBox="0 0 16 16" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="14" refY="8" orient="auto">
+      <path fill="#405e77" d="M1 1L15 8 1 15 4 8Z"/>
+    </marker>
+    <marker id="return" viewBox="0 0 16 16" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="14" refY="8" orient="auto">
+      <path fill="#af5c18" d="M1 1L15 8 1 15 4 8Z"/>
+    </marker>
+  </defs>
+  <rect width="1600" height="900" fill="#f7fafc"/>
+  <g id="heading">
+    <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#133650" d="M78 59 57 82 78 105M114 59 135 82 114 105"/>
+      <path stroke="#007e73" d="m82 82 10 11 19-25"/>
+    </g>
+    <text x="160" y="97" class="brand">unsafe-verus</text>
+    <path d="M520 58V106" stroke="#b6c8d7" stroke-width="2"/>
+    <text x="555" y="97" class="title">定向验证流程</text>
+    <path d="M60 143H1540" stroke="#ccdae5" stroke-width="2"/>
+  </g>
+
+  <!-- Two independent sources of obligations feed the same caller analysis. -->
+  <g id="connectors" class="flow">
+    <path d="M470 323H506"/>
+    <path d="M506 323V256Q506 240 522 240H538" marker-end="url(#arrow)"/>
+    <path d="M506 323V390Q506 406 522 406H538" marker-end="url(#arrow)"/>
+    <path d="M1056 240H1078Q1094 240 1094 256V390Q1094 406 1078 406H1056"/>
+    <path d="M1094 323H1124" marker-end="url(#arrow)"/>
+    <circle cx="506" cy="323" r="5.5" stroke="none" fill="#405e77"/>
+    <circle cx="1094" cy="323" r="5.5" stroke="none" fill="#405e77"/>
+    <path d="M1335 434V536" marker-end="url(#arrow)"/>
+    <path d="M1130 653H1062" marker-end="url(#arrow)"/>
+    <path d="M544 653H476" marker-end="url(#arrow)"/>
+  </g>
+
+  <g id="target" transform="translate(60 212)">
+    <rect class="card" width="410" height="222" rx="19"/>
+    <rect class="badge" x="25" y="26" width="52" height="44" rx="10"/>
+    <text class="step" x="51" y="56">01</text>
+    <text class="head" x="94" y="59">定位验证目标</text>
+    <text class="body" x="26" y="115">按编译配置定位 unsafe 操作</text>
+    <rect x="24" y="144" width="362" height="54" rx="10" fill="#eaf2fb"/>
+    <text class="code" x="205" y="180" text-anchor="middle">xs.get_unchecked(i)</text>
+  </g>
+
+  <g id="rust" transform="translate(544 176)">
+    <rect width="512" height="128" rx="17" fill="#e9f2ff" stroke="#8cb3e8" stroke-width="2.3"/>
+    <rect x="24" y="21" width="61" height="42" rx="10" fill="#205ea7"/>
+    <text class="step" x="54.5" y="50">02A</text>
+    <text class="head" x="101" y="53" style="fill:#184e8f">Rust 规则与 API 契约</text>
+    <text class="rule" x="25" y="99">索引必须落在切片范围内</text>
+  </g>
+  <g id="safety" transform="translate(544 342)">
+    <rect width="512" height="128" rx="17" fill="#e2f6f1" stroke="#78bfb1" stroke-width="2.3"/>
+    <rect x="24" y="21" width="61" height="42" rx="10" fill="#00786c"/>
+    <text class="step" x="54.5" y="50">02B</text>
+    <text class="head" x="101" y="53" style="fill:#05695f">项目 Safety 注释</text>
+    <text class="rule" x="25" y="99">read_at 要求调用者保证 <tspan class="code" style="fill:#05695f">i &lt; xs.len()</tspan></text>
+  </g>
+
+  <g id="trace" transform="translate(1130 212)">
+    <rect class="card" width="410" height="222" rx="19"/>
+    <rect class="badge" x="25" y="26" width="52" height="44" rx="10"/>
+    <text class="step" x="51" y="56">03</text>
+    <text class="head" x="94" y="59">回溯调用链</text>
+    <text class="body" x="26" y="115">逐个检查调用点是否满足前提</text>
+    <rect x="24" y="144" width="362" height="54" rx="10" fill="#eaf2fb"/>
+    <text class="body" x="205" y="180" text-anchor="middle" style="fill:#174f8f">lookup 排除越界索引</text>
+  </g>
+
+  <g id="kverus" transform="translate(1130 542)">
+    <rect class="card" width="410" height="222" rx="19"/>
+    <rect class="badge" x="25" y="26" width="52" height="44" rx="10"/>
+    <text class="step" x="51" y="56">04</text>
+    <text class="head" x="94" y="59">编写规格与证明</text>
+    <text class="body" x="26" y="115">借助 KVerus 迁移并标注代码</text>
+    <rect x="24" y="144" width="362" height="54" rx="10" fill="#eaf2fb"/>
+    <text class="code" x="205" y="180" text-anchor="middle">requires i &lt; xs.len()</text>
+  </g>
+  <g id="verus" transform="translate(544 542)">
+    <rect class="card" width="512" height="222" rx="19"/>
+    <rect class="badge" x="25" y="26" width="52" height="44" rx="10"/>
+    <text class="step" x="51" y="56">05</text>
+    <text class="head" x="94" y="59">用 Verus 逐函数验证</text>
+    <text class="body" x="26" y="115">先验证被调函数，再验证调用者</text>
+    <rect x="24" y="144" width="464" height="54" rx="10" fill="#eaf2fb"/>
+    <text class="code" x="256" y="180" text-anchor="middle">read_at → lookup</text>
+  </g>
+  <g id="report" transform="translate(60 542)">
+    <rect width="410" height="222" rx="19" fill="#12344f"/>
+    <rect x="25" y="26" width="52" height="44" rx="10" fill="#9be6d3"/>
+    <text class="step" x="51" y="56" style="fill:#10364a">06</text>
+    <text class="head light" x="94" y="59">汇总验证结果</text>
+    <text class="body light" x="26" y="115">逐项记录证据与未验证条件</text>
+    <rect x="24" y="144" width="362" height="54" rx="10" fill="#204960"/>
+    <text class="code" x="205" y="180" text-anchor="middle" style="fill:#a4f4dc">2 verified, 0 errors</text>
+  </g>
+  <g id="proof-repair">
+    <path class="retry" d="M800 766V809Q800 830 821 830H1314Q1335 830 1335 809V770" marker-end="url(#return)"/>
+    <rect x="915" y="801" width="305" height="56" fill="#f7fafc"/>
+    <text x="1067" y="839" class="body" style="fill:#99501a;font-weight:550" text-anchor="middle">按需补充证明并重验</text>
+  </g>
+</svg>
